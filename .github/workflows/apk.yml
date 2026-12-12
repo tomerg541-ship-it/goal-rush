@@ -14,7 +14,18 @@ jobs:
         with:
           distribution: temurin
           java-version: 17
-      - run: npm install
+      - name: Find the game file
+        run: |
+          mkdir -p www
+          if [ -f www/index.html ]; then echo "using www/index.html"
+          elif [ -f index.html ]; then cp index.html www/index.html
+          else F=$(find . -name "*.html" -not -path "./node_modules/*" -not -path "./android/*" | head -n 1); echo "using $F"; cp "$F" www/index.html; fi
+          ls -la www
+      - name: Set up Capacitor
+        run: |
+          npm init -y
+          npm install @capacitor/core@6 @capacitor/cli@6 @capacitor/android@6
+          npx cap init "Goal Rush" com.goalrush.game --web-dir www
       - run: npx cap add android
       - run: npx cap sync android
       - run: sed -i 's/android:name=".MainActivity"/android:name=".MainActivity" android:screenOrientation="portrait"/' android/app/src/main/AndroidManifest.xml
