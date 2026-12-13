@@ -232,13 +232,30 @@
   .chip svg { width: 20px; height: 20px; }
   .panel.menu { overflow: hidden; }
   .ov.menu { padding-bottom: max(16px, calc(env(safe-area-inset-bottom, 0px) + 12px)); }
+  #dvl, #dvr { min-width: 138px; min-height: 58px; font-size: 20px; }
+  .levels { grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 7px; }
+  .lvl { aspect-ratio: 1 / 1.08; min-width: 0; padding: 4px 2px 5px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 5px; font-size: clamp(16px, 5.2vw, 22px); line-height: 1; }
+  .lvl .ln { font-style: normal; display: flex; flex-direction: column; align-items: center; gap: 1px; }
+  .lvl .ln b { font-size: 9px; color: var(--purple); line-height: 1; }
+  .lvl span { display: flex; width: 100%; height: auto; justify-content: center; align-items: center; font-size: 12px; }
+  .lvl span svg { width: 19%; max-width: 13px; height: auto; flex: none; }
+  .mnav { grid-template-columns: repeat(5, 1fr); gap: 6px; }
+  .nbtn { font-size: 12px; padding: 8px 2px; }
+  .thead { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 6px; }
+  .thead .sec2 { margin: 0; text-align: left; }
+  .thead .chip { min-height: 0; padding: 4px 10px 4px 7px; font-size: 13px; gap: 5px; }
+  .thead .chip svg { width: 20px; height: 20px; }
+  .mnav { grid-template-columns: 0.9fr 1.05fr 1.5fr 0.85fr; gap: 8px; width: 100%; align-items: stretch; justify-items: stretch; }
+  .nbtn { font-size: 15px; padding: 10px 2px; min-height: 68px; align-content: center; gap: 4px; width: 100%; box-sizing: border-box; }
+  .nbtn svg { width: 34px; height: 34px; }
+  .chip { position: relative; }
 </style>
 
 <div id="sa"></div>
 <main class="stage">
   <canvas id="c" width="360" height="640" aria-label="Goal Rush game field"></canvas>
   <button class="pbtn" id="pause" type="button" aria-label="Pause" hidden></button>
-  <div id="dock"><button id="fmt" class="fmt" type="button" hidden></button><button class="btn pink" id="shot" type="button" hidden>Shoot</button></div>
+  <div id="dock"><button id="fmt" class="fmt" type="button" hidden></button><button class="btn blue" id="dvl" type="button" hidden>◀ Dive</button><button class="btn pink" id="shot" type="button" hidden>Shoot</button><button class="btn blue" id="dvr" type="button" hidden>Dive ▶</button></div>
   <div class="ov" id="ov"><div class="panel" id="ovBody"></div></div>
 </main>
 <div id="rot">Turn your phone upright to play</div>
@@ -294,6 +311,36 @@
     { name: 'The Legend', body: '#ffd23f', type: 'def', pats: ['volley', 'wall2', 'aimed3', 'sweep', 'rain'], sc: 3.4, hat: 'crown', col: '#ffd23f', hp: 1.8, rate: 0.7, prop: 'aura' }
   ];
   function bossType(l) { return l % 10 === 0 ? BOSSES[chapterOf(l)].type : ''; }
+  var MODES = {
+    daily: { name: 'Daily Challenge', unit: 'pts', col: '#ffd23f', ico: '★', desc: 'One run a day. Everyone gets the same gates and enemies. Bonus coins!' },
+    kcup: { name: 'Keeper Cup', unit: 'saves', col: '#2fd6a0', ico: '🧤', desc: 'Face rival strikers one by one. Save enough shots to beat each rival, then the next one is tougher!' },
+    frenzy: { name: 'Penalty Frenzy', unit: 'pts', col: '#ff8a3d', ico: '⚽', desc: 'Beat a rival in a 5-kick duel to move on. Every rival is tougher than the last. Lose one duel and it is over!' }
+  };
+  var BALLS = {
+    classic: { n: 'Classic', c1: '#ffffff', c2: '#27306b' }, gold: { n: 'Golden', c1: '#ffd23f', c2: '#b8860b' }, fire: { n: 'Fire', c1: '#ff8a3d', c2: '#ff4d5e', fx: 'fire' },
+    neon: { n: 'Neon', c1: '#2b2b4f', c2: '#5df08e', fx: 'glow' }, ice: { n: 'Ice', c1: '#cfeeff', c2: '#4cb2ff', fx: 'ice' }, lightning: { n: 'Lightning', c1: '#ffe94d', c2: '#7a5cff', fx: 'bolt' },
+    galaxy: { n: 'Galaxy', c1: '#27306b', c2: '#ff6fb1', fx: 'stars' }, rainbow: { n: 'Rainbow', c1: '#ff6fb1', c2: '#ffffff', fx: 'rainbow' }, diamond: { n: 'Diamond', c1: '#e8fbff', c2: '#7fd0ff', fx: 'gem' }
+  };
+  function totalStars() { var t = 0, k; for (k in save.stars) t += save.stars[k] || 0; return t; }
+  var ACH = [
+    { id: 'g10', n: 'Sharpshooter', d: 'Score 10 penalty goals', ball: 'gold', t: function () { return save.stat.goals >= 10; }, p: function () { return Math.min(10, save.stat.goals) + ' / 10'; } },
+    { id: 'b1', n: 'Giant Slayer', d: 'Beat a boss', ball: 'fire', t: function () { return save.stat.bosses >= 1; }, p: function () { return Math.min(1, save.stat.bosses) + ' / 1'; } },
+    { id: 's25', n: 'Star Collector', d: 'Earn 25 stars in levels', ball: 'neon', t: function () { return totalStars() >= 25; }, p: function () { return Math.min(25, totalStars()) + ' / 25'; } },
+    { id: 'k15', n: 'Safe Hands', d: 'Save 15 shots in Keeper Cup', ball: 'ice', t: function () { return (save.modes.kcup || 0) >= 15; }, p: function () { return Math.min(15, save.modes.kcup || 0) + ' / 15'; } },
+    { id: 'e60', n: 'Marathon', d: 'Survive 60 seconds in Endless', ball: 'lightning', t: function () { return save.inf.length && save.inf[0].s >= 60; }, p: function () { return Math.min(60, save.inf.length ? Math.floor(save.inf[0].s) : 0) + ' / 60s'; } },
+    { id: 'f100', n: 'Frenzy King', d: 'Score 250 in Penalty Frenzy', ball: 'galaxy', t: function () { return (save.modes.frenzy || 0) >= 250; }, p: function () { return Math.min(250, save.modes.frenzy || 0) + ' / 250'; } },
+    { id: 'd3', n: 'Regular', d: 'Play 3 Daily Challenges', ball: 'rainbow', t: function () { return save.dcHist.length >= 3; }, p: function () { return Math.min(3, save.dcHist.length) + ' / 3'; } },
+    { id: 'wc', n: 'World Champion', d: 'Clear all 60 levels', ball: 'diamond', t: function () { return save.level > MAXL; }, p: function () { return Math.min(MAXL, save.level - 1) + ' / 60'; } }
+  ];
+  function checkAch() {
+    var out = [];
+    ACH.forEach(function (a) { if (!save.ach[a.id] && a.t()) { save.ach[a.id] = 1; save.coins += 50; out.push(a); } });
+    if (out.length) persist();
+    return out;
+  }
+  function ballSvg(B, size) { return '<svg viewBox="0 0 24 24" width="' + size + '" height="' + size + '" aria-hidden="true"><circle cx="12" cy="12" r="10" fill="' + (B.fx === 'rainbow' ? '#ff6fb1' : B.c1) + '" stroke="' + INK + '" stroke-width="2"/><polygon points="12,7 16.5,10.3 14.8,15.7 9.2,15.7 7.5,10.3" fill="' + B.c2 + '"/></svg>'; }
+  var COINFL = { n: 'Coin Rush', len: 1, spd: 1, w: { gate: 0.1, def: 0, slide: 0.18, rush: 0.08, slide2: 0, haz: 0.22, coin: 0.55 } };
+  var BR = [10, 30, 50, 60];
   var FLAVORS = [
     { n: 'Squad Builder', len: 1, spd: 1, w: { gate: 0.46, def: 0.14, slide: 0.06, rush: 0.04, slide2: 0, haz: 0.06, coin: 0.24 } },
     { n: 'Slalom Run', len: 1.05, spd: 1, w: { gate: 0.18, def: 0.42, slide: 0.06, rush: 0.04, slide2: 0, haz: 0.08, coin: 0.22 } },
@@ -353,7 +400,9 @@
   function lsSet(k, v) { try { localStorage.setItem('goalrush.' + k, JSON.stringify(v)); } catch (e) {} }
   var save = { coins: lsGet('coins', 0), level: lsGet('level', 1), best: lsGet('best', 1), up: lsGet('up', null), sel: lsGet('sel', 0), stars: lsGet('stars', {}),
     kit: lsGet('kit', 'sky'), owned: lsGet('owned', ['kit:sky', 'cap:classic', 'rock:classic', 'zip:classic', 'blaze:classic']), equip: lsGet('equip', { cap: 'classic', rock: 'classic', zip: 'classic', blaze: 'classic' }) };
-  save.inf = lsGet('inf', []);
+  save.inf = lsGet('inf', []); save.modes = lsGet('modes', null) || {};
+  save.ach = lsGet('ach', null) || {}; save.ball = lsGet('ball', 'classic'); save.dcHist = lsGet('dcHist', []); save.dc = lsGet('dc', null);
+  if (!Array.isArray(save.dcHist)) save.dcHist = []; if (!BALLS[save.ball]) save.ball = 'classic';
   save.msn = lsGet('msn', null); save.daily = lsGet('daily', null) || { last: '', streak: 0 }; save.friends = lsGet('friends', []);
   save.stat = lsGet('stat', null) || {}; save.pid = lsGet('pid', null) || Math.random().toString(36).slice(2, 6).toUpperCase();
   if (!Array.isArray(save.friends)) save.friends = [];
@@ -469,13 +518,13 @@
     save.msn.list.forEach(function (x) { if (x.done && !x.claimed) n++; });
     return n;
   }
-  function msnNote() { var n = claimables(); return n ? '<p style="color:var(--purple);font-weight:600">' + n + ' reward' + (n > 1 ? 's' : '') + ' waiting in Missions!</p>' : ''; }
+  function msnNote() { var n = claimables(); return n ? '<p style="color:var(--purple);font-weight:600">' + n + ' reward' + (n > 1 ? 's' : '') + ' waiting under Daily!</p>' : ''; }
   function missionText(x) { var d = MPOOL.filter(function (q) { return q.id === x.id; })[0]; return d ? d.t.replace('{n}', x.n).replace('{s}', x.n === 1 ? '' : 's') : x.id; }
   function missionsView() {
     ensureMissions();
     var d = dailyState(), h = '<h2>Missions</h2><div class="msn"><div class="mt"><span>Daily reward</span><span style="color:var(--muted);font-size:13px">' + (d.streak ? d.streak + ' day streak' : 'Start your streak!') + '</span></div><div class="days">';
     for (var i = 0; i < 7; i++) h += '<div class="day' + (i < d.got ? ' on' : '') + (d.can && i === d.idx ? ' now' : '') + '"><span>D' + (i + 1) + '</span><b>' + DAILY[i] + '</b></div>';
-    h += '</div>' + (d.can ? '<button class="btn sun pulse" data-act="daily">Claim ' + DAILY[d.idx] + ' coins</button>' : '<button class="btn" disabled>Back tomorrow for ' + DAILY[(d.idx + 1) % 7] + ' coins</button>') + '</div>';
+    h += '</div>' + (d.can ? '<button class="btn sun pulse" data-act="dailyclaim">Claim ' + DAILY[d.idx] + ' coins</button>' : '<button class="btn" disabled>Back tomorrow for ' + DAILY[(d.idx + 1) % 7] + ' coins</button>') + '</div>';
     h += '<p class="sec">Today\'s missions</p>';
     save.msn.list.forEach(function (x, i) {
       h += '<div class="msn' + (x.done ? ' done' : '') + '"><div class="mt"><span>' + missionText(x) + '</span><span>+' + x.r + '<i></i></span></div><div class="mbar"><i style="width:' + Math.round(100 * x.p / x.n) + '%"></i></div>' +
@@ -876,6 +925,9 @@
     if (paused) showOv(pauseView); else hideOv();
   }
   pauseBtn.addEventListener('click', function () { togglePause(); pauseBtn.blur(); });
+  var dvL = document.getElementById('dvl'), dvR = document.getElementById('dvr');
+  dvL.addEventListener('click', function () { kzDive(-1); dvL.blur(); });
+  dvR.addEventListener('click', function () { kzDive(1); dvR.blur(); });
   shotBtn.addEventListener('click', function () { if (state === 'shootout') shoot(); else if (state === 'keeper') kzDive(); else fireShot(); shotBtn.blur(); });
 
   /* Difficulty pressure: grows with level, and quickly with time in infinite mode */
@@ -890,7 +942,8 @@
     for (x = gx - gh - w / 2 - 6, n = 0; x > 18 && n < maxSide; x -= 66, n++) put(x);
     for (x = gx + gh + w / 2 + 6, n = 0; x < W - 18 && n < maxSide; x += 66, n++) put(x);
   }
-  function spawnRow() {
+  function spawnRow() { if (!g.rng) { spawnRow0(); return; } var o = Math.random; Math.random = g.rng; try { spawnRow0(); } finally { Math.random = o; } }
+  function spawnRow0() {
     g.spawned++;
     var lvl = elv(), r = Math.random(), dd = g.inf ? DIFF.normal : D();
     var fw = g.fl.w, ks = ['gate', 'def', 'slide', 'rush', 'slide2', 'haz', 'coin', 'dancer', 'pinch', 'snipe', 'wall', 'mud'], sum = 0;
@@ -991,9 +1044,9 @@
     g.scd = g.boss ? Math.max(0.45, shotCd() * 0.55) : shotCd(); g.shots.push({ x: g.sx, y: SQY - 30, left: save.up.shoot >= 4 ? 2 : 1 }); sfx('kick'); buzz('kick'); burst(g.sx, SQY - 30, '#ffffff', 5, 'star');
   }
   function updateRun(dt) {
-    g.t += dt;
+    g.t += dt; if (g.lim && g.t >= g.lim) { endInf(); return; }
     g.air = Math.max(0, g.air - dt); g.jcd = Math.max(0, g.jcd - dt);
-    if (g.inf) { var nf = FLAVORS[Math.floor(g.t / 16) % FLAVORS.length]; if (nf !== g.fl) { g.fl = nf; g.pops.push({ x: W / 2, y: 300, text: nf.n, color: '#ffd23f', t: 0, sz: 22 }); }
+    if (g.inf && g.mode !== 'brush') { var nf = g.mode === 'coin' ? COINFL : FLAVORS[Math.floor(g.t / 16) % FLAVORS.length]; if (nf !== g.fl) { g.fl = nf; g.pops.push({ x: W / 2, y: 300, text: nf.n, color: '#ffd23f', t: 0, sz: 22 }); }
       var nl = Math.min(45, 1 + Math.floor(g.t / 7)); if (nl > g.lvl) { g.lvl = nl; pop(W / 2, 190, 'TOUGHER!', '#ffd23f'); } g.speed = 165 + Math.min(g.t * 2.8, 240);
       var nc = Math.min(5, Math.floor((g.lvl - 1) / 5)); if (nc !== g.ch) { g.ch = nc; g.pops.push({ x: W / 2, y: 262, text: CH[nc].name, color: '#ffffff', t: 0, sz: 26 }); } }
     var kx = ((g.keys.ArrowRight || g.keys.d) ? 1 : 0) - ((g.keys.ArrowLeft || g.keys.a) ? 1 : 0);
@@ -1087,36 +1140,48 @@
     }
     return KLV[ch].indexOf(l) >= 0;
   }
-  function startKeeper() {
-    var lv = g.lvl, df = set.diff === 'easy' ? 0 : set.diff === 'hard' ? 2 : 1, lives = [4, 3, 2][df] + Math.floor(save.up.rock / 3);
-    kz = { tot: 9 + Math.floor(lv / 4) + df, lives: lives, max: lives, launched: 0, done: 0, saves: 0, conc: 0, balls: [], plan: null, wait: 1.8, dive: 0, dcd: 0, kx: GL + GW / 2, cheer: 0, msg: '', msgT: 0, over: false, win: false, fin: 0, ended: false, fw: 0, dir: 1, shx: W / 2, combo: 0, res: [] };
-    g.tx = GL + GW / 2; g.n = 0; state = 'keeper'; paused = false; hideOv();
-    g.pops.push({ x: W / 2, y: H / 2, text: 'SAVE THEM!', color: '#ffd23f', t: 0, big: true });
-    g.pops.push({ x: W / 2, y: 262, text: CH[g.ch].name, color: '#ffffff', t: 0, sz: 26 });
-    g.pops.push({ x: W / 2, y: 300, text: 'You are the keeper!', color: '#7fd0ff', t: 0, sz: 22 });
+  function kcN(r) { return Math.min(9, 5 + Math.floor((r - 1) / 2)); }
+  function kcBanner() {
+    var r = g.kc.round, rv = rivalOf(r);
+    g.pops.push({ x: W / 2, y: H / 2 - 40, text: 'ROUND ' + r, color: '#ffd23f', t: 0, big: true });
+    g.pops.push({ x: W / 2, y: H / 2 + 24, text: 'vs ' + rv.n, color: '#ffffff', t: 0, sz: 30 });
     sfx('bad'); buzz('boss');
+  }
+  function kcNext() {
+    var k = kz, c = g.kc, df = set.diff === 'easy' ? 0 : set.diff === 'hard' ? 2 : 1;
+    c.total += k.saves; c.round++; k.max = k.lives = [3, 2, 2][df]; k.tot = kcN(c.round); k.launched = 0; k.done = 0; k.saves = 0; k.conc = 0; k.res = []; k.plan = null; k.wait = 2.8; k.bn = 1.3;
+    k.msg = 'ROUND CLEARED!'; k.msgT = 1.3; k.cheer = 1.2; g.coins += 3; sfx('win'); buzz('win'); burst(W / 2, 250, null, 30, 'conf');
+  }
+  function startKeeper() {
+    var lv = g.lvl, df = set.diff === 'easy' ? 0 : set.diff === 'hard' ? 2 : 1, lives = g.mode === 'kcup' ? [3, 2, 2][df] : [4, 3, 2][df] + Math.floor(save.up.rock / 3);
+    kz = { tot: g.mode === 'kcup' ? kcN(g.kc.round) : 9 + Math.floor(lv / 4) + df, lives: lives, max: lives, launched: 0, done: 0, saves: 0, conc: 0, balls: [], plan: null, wait: 1.8, dive: 0, dcd: 0, kx: GL + GW / 2, cheer: 0, msg: '', msgT: 0, over: false, win: false, fin: 0, ended: false, fw: 0, dir: 1, shx: W / 2, combo: 0, res: [] };
+    g.tx = GL + GW / 2; g.n = 0; state = 'keeper'; paused = false; hideOv();
+    if (g.mode === 'kcup') kcBanner(); else {
+      g.pops.push({ x: W / 2, y: H / 2, text: 'SAVE THEM!', color: '#ffd23f', t: 0, big: true });
+      g.pops.push({ x: W / 2, y: 262, text: CH[g.ch].name, color: '#ffffff', t: 0, sz: 26 });
+      g.pops.push({ x: W / 2, y: 300, text: 'You are the keeper!', color: '#7fd0ff', t: 0, sz: 22 });
+      sfx('bad'); buzz('boss');
+    }
   }
   function kzPlan() {
     var k = kz, lv = g.lvl, df = set.diff === 'easy' ? 1.2 : set.diff === 'hard' ? 0.85 : 1, r = Math.random(), sx = clamp(k.shx + rnd(-110, 110), 90, W - 90), n = 1, kind = 'std', i, wind = Math.max(0.32, 0.62 - lv * 0.01), specs = [];
     if (lv >= 6 && r < 0.22) kind = 'curve'; else if (lv >= 9 && r < 0.4) { kind = 'double'; n = 2; } else if (lv >= 12 && r < 0.55) kind = 'rocket';
+    if (g.mode === 'kcup') { var rb = rivalOf(g.kc.round).bias; if (rb && lv >= (rb === 'curve' ? 4 : rb === 'double' ? 7 : 10) && Math.random() < 0.4) { kind = rb; n = rb === 'double' ? 2 : 1; } }
     for (i = 0; i < n; i++) specs.push({ at: wind + i * 0.42, tx: GL + 20 + Math.random() * (GW - 40), dur: Math.max(0.42, clamp(1.62 - lv * 0.024, 0.58, 1.7) * df * rnd(0.9, 1.12) * (kind === 'rocket' ? 0.62 : 1) * (kind === 'double' ? 1.15 : 1)), kind: kind, cv: kind === 'curve' ? (Math.random() < 0.5 ? -1 : 1) * rnd(45, 80) : 0 });
     k.shx = sx; k.plan = { t: 0, wind: wind, specs: specs };
   }
   function kzBx(b, u) { return b.sx + (b.tx - b.sx) * u + Math.sin(u * Math.PI) * b.cv; }
-  function kzDive() {
+  function kzDive(dir) {
     var k = kz; if (state !== 'keeper' || paused || !k || k.over || k.dcd > 0) return;
-    var tg = null, best = 9, i, bb, sp0;
-    for (i = 0; i < k.balls.length; i++) { bb = k.balls[i]; if (!bb.res && bb.dur - bb.t > 0.1 && bb.dur - bb.t < best) { best = bb.dur - bb.t; tg = bb; } }
-    if (!tg && k.plan) { sp0 = k.plan.specs.filter(function (q) { return !q.out; })[0]; if (sp0) tg = sp0; }
-    if (tg) g.tx = clamp(tg.tx, GL + 6, GL + GW - 6);
-    k.dive = 0.45; k.dcd = Math.max(0.7, 1.7 - 0.05 * save.up.zip); sfx('kick'); buzz('tick'); burst(k.kx, GLY + 30, '#ffffff', 6, 'star');
+    dir = dir || k.dir || 1; k.dir = dir; g.tx = clamp(k.kx + dir * 62, GL + 6, GL + GW - 6);
+    k.dive = 0.3; k.dcd = Math.max(0.9, 1.4 - 0.04 * save.up.zip); sfx('kick'); buzz('tick'); burst(k.kx, GLY + 30, '#ffffff', 6, 'star');
   }
   function kzResolve(b) {
-    var k = kz, saved = Math.abs(k.kx - b.tx) < 35 + (k.dive > 0 ? 28 : 0);
+    var k = kz, saved = Math.abs(k.kx - b.tx) < 34 + (k.dive > 0 ? 14 : 0);
     b.res = saved ? 'save' : 'goal'; b.rt = 0; k.done++; k.res.push(saved);
     if (saved) { k.saves++; k.combo++; g.coins += k.combo >= 3 ? 2 : 1; mission('coins', k.combo >= 3 ? 2 : 1); k.msg = k.combo >= 3 ? 'SAVE x' + k.combo : 'SAVED!'; k.msgT = 0.7; k.cheer = 0.6; burst(b.tx, GLY + 5, '#ffffff', 10, 'star'); sfx('save'); buzz('save'); }
     else { k.conc++; k.combo = 0; k.msg = 'GOAL!'; k.msgT = 0.8; g.shake = 0.3; burst(b.tx, GLY + 30, '#ff4d5e', 14, 'star'); sfx('bad'); buzz('hit'); }
-    if (!saved && k.conc >= k.max) finishK(false); else if (k.done >= k.tot) finishK(true);
+    if (!saved && k.conc >= k.max) finishK(false); else if (k.done >= k.tot) { if (g.mode === 'kcup') kcNext(); else finishK(true); }
   }
   function finishK(win) {
     var k = kz; k.over = true; k.win = win; k.fin = win ? 2.2 : 1.5; k.fw = 0; k.plan = null; k.msg = win ? (k.conc ? 'WELL SAVED!' : 'CLEAN SHEET!') : 'TOO MANY GOALS'; k.msgT = 99;
@@ -1128,11 +1193,11 @@
   }
   function updateKeeper(dt) {
     var k = kz, i, b;
-    g.t += dt; k.cheer = Math.max(0, k.cheer - dt); k.msgT = Math.max(0, k.msgT - dt); k.dive = Math.max(0, k.dive - dt); k.dcd = Math.max(0, k.dcd - dt); g.shake = Math.max(0, g.shake - dt);
+    g.t += dt; if (g.mode === 'kcup') g.lvl = Math.min(36, 3 + (g.kc.round - 1) * 2); if (k.bn > 0) { k.bn -= dt; if (k.bn <= 0) kcBanner(); } k.cheer = Math.max(0, k.cheer - dt); k.msgT = Math.max(0, k.msgT - dt); k.dive = Math.max(0, k.dive - dt); k.dcd = Math.max(0, k.dcd - dt); g.shake = Math.max(0, g.shake - dt);
     var kk = ((g.keys.ArrowRight || g.keys.d) ? 1 : 0) - ((g.keys.ArrowLeft || g.keys.a) ? 1 : 0);
-    if (kk) g.tx += kk * 420 * dt;
+    if (kk) g.tx += kk * 300 * dt;
     g.tx = clamp(g.tx, GL + 6, GL + GW - 6);
-    var sp = (440 + save.up.zip * 22) * (k.dive > 0 ? 3.2 : 1), d = g.tx - k.kx; if (Math.abs(d) > 1) k.dir = d > 0 ? 1 : -1; k.kx += clamp(d, -sp * dt, sp * dt);
+    var sp = (300 + save.up.zip * 14) * (k.dive > 0 ? 3.6 : 1), d = g.tx - k.kx; if (Math.abs(d) > 1) k.dir = d > 0 ? 1 : -1; k.kx += clamp(d, -sp * dt, sp * dt);
     for (i = 0; i < g.pops.length; i++) { g.pops[i].t += dt; g.pops[i].y -= 34 * dt; } g.pops = g.pops.filter(function (q) { return q.t < 1; });
     if (k.over) {
       k.fin -= dt; k.fw -= dt;
@@ -1158,7 +1223,7 @@
     ctx.lineCap = 'round'; ctx.lineJoin = 'round'; ctx.strokeStyle = INK; ctx.lineWidth = 11; ctx.beginPath(); ctx.moveTo(GL, GLY + 62); ctx.lineTo(GL, GLY); ctx.lineTo(GL + GW, GLY); ctx.lineTo(GL + GW, GLY + 62); ctx.stroke();
     ctx.strokeStyle = TH.fx === 'gold' ? '#ffd23f' : '#fff'; ctx.lineWidth = 6; ctx.stroke(); ctx.lineCap = 'butt';
     var wob = k.plan ? Math.sin(T * 30) * 2 : 0;
-    drawKid(k.shx + wob, 170, 2.1, { shirt: ENEMY[g.ch], hair: '#2b2b4f', acc: null, hat: ENEMY_HAT[g.ch], pat: 'plain', sec: '#fff' }, T * 7);
+    drawKid(k.shx + wob, 170, 2.1, { shirt: ENEMY[g.mode === 'kcup' ? (g.kc.round - 1) % 6 : g.ch], hair: '#2b2b4f', acc: null, hat: ENEMY_HAT[g.mode === 'kcup' ? (g.kc.round - 1) % 6 : g.ch], pat: 'plain', sec: '#fff' }, T * 7);
     if (k.plan && k.plan.t < k.plan.wind + 0.3) {
       var q0 = k.plan.specs[0], al = clamp(1 - g.lvl / 35, 0.12, 0.9);
       ctx.save(); ctx.globalAlpha = al * (0.6 + 0.4 * Math.sin(T * 20)); ctx.strokeStyle = '#ffd23f'; ctx.lineWidth = 3; ctx.setLineDash([6, 7]); ctx.beginPath(); ctx.moveTo(k.shx, 190); ctx.lineTo(q0.tx, GLY); ctx.stroke(); ctx.setLineDash([]);
@@ -1175,8 +1240,8 @@
     }
     ctx.restore(); drawParts();
     for (i = 0; i < g.pops.length; i++) { var pq = g.pops[i], ps = pq.t < 0.18 ? 0.4 + pq.t / 0.18 * 0.9 : 1.3 - Math.min(0.3, (pq.t - 0.18) * 0.5); ctx.globalAlpha = Math.max(0, 1 - pq.t * pq.t); label(pq.text, pq.x, pq.y, (pq.big ? 64 : (pq.sz || 38)) * ps, pq.color); ctx.globalAlpha = 1; }
-    label('KEEPER LEVEL', W / 2, 24 + safeTop, 24, '#7fd0ff');
-    ctx.font = '600 14px ' + F; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillStyle = '#fff'; ctx.fillText('Saved ' + k.saves + ' of ' + k.tot, W / 2, 50 + safeTop);
+    label((g.mode === 'kcup' ? 'KEEPER CUP' : 'KEEPER LEVEL'), W / 2, 24 + safeTop, 24, '#7fd0ff');
+    ctx.font = '600 14px ' + F; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillStyle = '#fff'; ctx.fillText(g.mode === 'kcup' ? 'Round ' + g.kc.round + ' vs ' + rivalOf(g.kc.round).n + '  ·  ' + k.saves + '/' + k.tot : 'Saved ' + k.saves + ' of ' + k.tot, W / 2, 50 + safeTop);
     for (i = 0; i < k.max; i++) { var hx = W / 2 + (i - (k.max - 1) / 2) * 30, hy = 76 + safeTop; ctx.fillStyle = i < k.max - k.conc ? '#ff4d5e' : '#fff'; ctx.strokeStyle = INK; ctx.lineWidth = 3; ctx.beginPath(); ctx.arc(hx, hy, 10, 0, 6.3); ctx.fill(); ctx.stroke(); }
     var sp2 = Math.min(24, 290 / k.tot); for (i = 0; i < k.tot; i++) { ctx.fillStyle = i < k.res.length ? (k.res[i] ? '#5df08e' : '#ff7b88') : '#fff'; ctx.strokeStyle = INK; ctx.lineWidth = 2.5; ctx.beginPath(); ctx.arc(W / 2 + (i - (k.tot - 1) / 2) * sp2, 102 + safeTop, 6.5, 0, 6.3); ctx.fill(); ctx.stroke(); }
     if (k.msgT > 0) label(k.msg, W / 2, 300, (k.msg.length > 10 ? 40 : 56) * (k.over && k.win ? 1 + 0.08 * Math.sin(T * 8) : 1), k.msg === 'GOAL!' || k.msg === 'TOO MANY GOALS' ? '#ff7b88' : '#5df08e');
@@ -1227,7 +1292,7 @@
     burst(b.x, b.y, null, 60, 'conf'); burst(W * 0.25, 280, null, 30, 'conf'); burst(W * 0.75, 280, null, 30, 'conf');
     g.pops.push({ x: W / 2, y: H / 2 - 40, text: 'BOSS DOWN!', color: '#5df08e', t: 0, sz: 46 }); sfx('win'); buzz('boss');
   }
-  function finishBoss() { var st = starsFor(g.lvl, g.n); endRun(true, 'You beat ' + BOSSES[g.boss.bi].name + '!', 30 + g.lvl * 2 + st * 4, st); }
+  function finishBoss() { if (g.mode === 'brush') { brushNext(); return; } var st = starsFor(g.lvl, g.n); endRun(true, 'You beat ' + BOSSES[g.boss.bi].name + '!', 30 + g.lvl * 2 + st * 4, st); }
   function drawBoss(b) {
     ctx.save(); ctx.translate(b.x, b.y + Math.sin(T * 5) * 3);
     if (b.dead) { ctx.globalAlpha = Math.max(0, 1 - b.dying / 1.5); ctx.rotate(Math.min(1, b.dying) * 0.6); ctx.translate(0, Math.min(1, b.dying) * 20); }
@@ -1298,7 +1363,7 @@
     drawBall(clamp(113 + 106 * prog, 122, 216), 27, 9, g.t * 10);
     pill(230, 8, 78, 38); ctx.fillStyle = '#ffd23f'; ctx.strokeStyle = '#d9a400'; ctx.lineWidth = 3; ctx.beginPath(); ctx.arc(248, 27, 8.5, 0, 6.3); ctx.fill(); ctx.stroke();
     ctx.font = '700 19px ' + F; ctx.textAlign = 'center'; ctx.fillStyle = INK; ctx.fillText(String(g.coins), 281, 28);
-    if (g.inf) { ctx.fillStyle = 'rgba(20,40,90,.32)'; rr(W / 2 - 70, 46, 140, 52, 15); ctx.fill(); label(g.t.toFixed(1) + 's', W / 2, 62, 26, '#fff'); label('Keep ' + g.start + '+ players', W / 2, 88, 14, '#fff'); }
+    if (g.inf) { ctx.fillStyle = 'rgba(20,40,90,.32)'; rr(W / 2 - 70, 46, 140, 52, 15); ctx.fill(); label((g.lim ? Math.max(0, g.lim - g.t) : g.t).toFixed(1) + 's', W / 2, 62, 26, '#fff'); label(g.mode ? MODES[g.mode].name : 'Keep ' + g.start + '+ players', W / 2, 88, 14, '#fff'); }
     else {
       drawStarRow();
       if (g.boss) { var bb = g.boss; ctx.fillStyle = 'rgba(20,40,90,.32)'; rr(W / 2 - 112, 108, 224, 30, 15); ctx.fill(); label('BOSS', W / 2 - 80, 123, 15, '#ffd23f'); ctx.fillStyle = '#fff'; ctx.strokeStyle = INK; ctx.lineWidth = 3; rr(W / 2 - 52, 115, 150, 16, 8); ctx.fill(); ctx.stroke(); if (bb.hp > 0) { ctx.fillStyle = '#ff4d5e'; rr(W / 2 - 49, 118, Math.max(10, 144 * bb.hp / bb.max), 10, 5); ctx.fill(); } }
@@ -1308,14 +1373,14 @@
   }
 
   /* ---------- shootout ---------- */
-  function keeperW() { return (36 + Math.min(g.lvl * 0.6, 16) - save.up.blaze * 2 - Math.min(10, g.n / 12)) * (s && s.boss ? 1.1 + 0.03 * g.ch : 1); }
+  function keeperW() { return (36 + Math.min(g.lvl * 0.6, 16) - save.up.blaze * 2 - Math.min(10, g.n / 12)) * (s && s.boss ? (s.bk === 'gigi' ? 0.95 : 1.1 + 0.03 * g.ch) : 1); }
   function keeperRead() { return 0; }
   function keeperX() {
     var kw = keeperW(), b0 = Math.sin(s.kph + s.kp);
     if (s.bk === 'iron') b0 = (b0 < 0 ? -1 : 1) * Math.pow(Math.abs(b0), 0.4);
     var x = GL + GW / 2 + b0 * (GW / 2 - kw / 2); if (s.lunge) x += (s.lunge.tx - x) * s.lunge.k; return x;
   }
-  function keeper2X() { var kw = keeperW() * 0.8; return GL + GW / 2 + Math.sin(s.kph * 1.45 + s.kp + 2.1) * (GW / 2 - kw / 2); }
+  function keeper2X() { var kw = keeperW() * 0.65; return GL + GW / 2 + Math.sin(s.kph * 1.45 + s.kp + 2.1) * (GW / 2 - kw / 2); }
   var SPX = [44, GW / 2, GW - 44], SPY = [90, 138];
   function spotX(c) { return GL + SPX[c]; }
   function aimNow() { var p = ((s.aim % 2) + 2) % 2; return GL + 12 + Math.abs(p - 1) * (GW - 24); }
@@ -1346,31 +1411,39 @@
     if (s.fwn++ % 3 === 0) sfx('coin');
   }
   function resolveKick(kxn) {
-    var b = s.ball, rw = b.row === 0 ? 0.75 : 1, saved = Math.abs(b.tx - kxn) < (keeperW() / 2 + 7) * rw || (s.bk === 'gigi' && Math.abs(b.tx - keeper2X()) < (keeperW() * 0.4 + 7) * rw);
+    var b = s.ball, rw = b.row === 0 ? 0.75 : 1, saved = Math.abs(b.tx - kxn) < (keeperW() / 2 + 7) * rw || (s.bk === 'gigi' && Math.abs(b.tx - keeper2X()) < (keeperW() * 0.3 + 5) * rw);
     b.res = saved ? 'save' : 'goal'; s.taken++; s.res.push(!saved);
     if (!saved) {
-      s.goals++; mission('goals', 1); save.stat.goals++;
+      s.goals++; mission('goals', 1); save.stat.goals++; s.streak = (s.streak || 0) + 1; s.best = Math.max(s.best || 0, s.streak); if (s.frenzy && s.streak >= 2) firework();
       burst(b.tx, b.ty, null, 40, 'conf'); burst(W * 0.2, 250, null, 18, 'conf'); burst(W * 0.8, 250, null, 18, 'conf'); burst(b.tx, b.ty, '#ffd23f', 12, 'star');
       s.cheer = 1.6; s.flash = 1; s.net = 0.6; s.nx = b.tx; s.ny = b.ty; sfx('goal'); buzz('goal');
-    } else { burst(b.tx, 130, '#ffffff', 8, 'star'); sfx('save'); buzz('save'); }
+    } else { s.streak = 0; burst(b.tx, 130, '#ffffff', 8, 'star'); sfx('save'); buzz('save'); }
     s.msg = saved ? 'SAVED!' : 'GOAL!'; s.msgT = 0.9; s.pause = 0.9; s.stage = 1;
   }
   function rivalKick() {
-    var r = s.sd ? Math.random() < sdChance() : !!s.rseq[s.taken - 1];
+    var r = s.frenzy ? Math.random() < s.rp + (s.sd ? 0.08 : 0) : s.sd ? Math.random() < sdChance() : !!s.rseq[s.taken - 1];
     s.rres.push(r); if (r) s.rgoals++;
     s.msg = r ? 'RIVAL SCORES' : 'RIVAL MISSES'; s.msgT = 0.8; s.pause = 0.8; sfx(r ? 'bad' : 'click'); buzz(r ? 'hit' : 'tick');
   }
   function startSD() { s.sd = true; s.sdn = 1; s.msg = 'SUDDEN DEATH!'; s.msgT = 1.4; s.pause = 1.4; sfx('bad'); buzz('boss'); }
   function checkRound() {
+    if (s.frenzy) {
+      var yl = s.K - s.taken, rl = s.K - s.rres.length;
+      if (s.sd) { if (s.goals !== s.rgoals) finishShoot(s.goals > s.rgoals); return; }
+      if (s.goals > s.rgoals + rl) finishShoot(true); else if (s.rgoals > s.goals + yl) finishShoot(false);
+      else if (yl <= 0 && rl <= 0) { if (s.goals === s.rgoals) startSD(); else finishShoot(s.goals > s.rgoals); }
+      return;
+    }
     var left = s.K - s.taken;
     if (s.goals >= s.need) finishShoot(true); else if (s.goals + left < s.need || left <= 0) finishShoot(false);
   }
   function shootStep() {
-    if (s.stage === 1) { s.stage = 0; checkRound(); }
+    if (s.stage === 1) { if (s.frenzy) { s.stage = 2; rivalKick(); } else { s.stage = 0; checkRound(); } }
+    else if (s.stage === 2) { s.stage = 0; checkRound(); }
   }
   function updateShoot(dt) {
-    s.t += dt; s.aim += dt * (0.9 + Math.min(g.lvl * 0.05, 1.4)) * (1 - 0.04 * save.up.blaze) * (s.boss ? 1.35 : 1.2);
-    s.kph += dt * (1.5 + Math.min(g.lvl * 0.08, 1.4)) * D().kp * (s.boss ? 1.25 + 0.14 * s.goals : 1) * (s.sd ? 1.2 : 1);
+    s.t += dt; s.aim += dt * (s.frenzy ? 1.1 + 0.05 * s.fr : 1) * (0.9 + Math.min(g.lvl * 0.05, 1.4)) * (1 - 0.04 * save.up.blaze) * (s.boss ? 1.35 : 1.2);
+    s.kph += dt * (1.5 + Math.min(g.lvl * 0.08, 1.4)) * D().kp * (s.frenzy ? 1.1 + 0.06 * s.fr : 1) * (s.boss ? 1.25 + 0.14 * s.goals : 1) * (s.sd ? 1.2 : 1);
     s.cheer = Math.max(0, s.cheer - dt); s.flash = Math.max(0, s.flash - dt * 2.5); s.msgT = Math.max(0, s.msgT - dt); s.net = Math.max(0, s.net - dt);
     s.lx += (spotX(s.spot.c) - s.lx) * Math.min(1, dt * 1.8);
     if (s.lunge && s.ball) s.lunge.k = Math.min(0.6, 0.75 * s.ball.t / s.ball.dur);
@@ -1390,17 +1463,77 @@
     if (s.pause > 0) { s.pause -= dt; if (s.pause <= 0) { s.ball = null; s.lunge = null; shootStep(); } }
   }
   function finishShoot(win) {
-    s.over = true; s.win = win; s.fin = win ? 2.6 : 1.5; s.fw = 0; s.ball = null; s.pause = 0;
-    s.msg = win ? (s.boss ? 'KEEPER BEATEN!' : 'YOU WIN!') : 'SO CLOSE!'; s.msgT = 99;
+    s.over = true; s.win = win; s.fin = win ? (s.frenzy ? 1.8 : 2.6) : 1.5; s.fw = 0; s.ball = null; s.pause = 0;
+    if (s.frenzy) { g.fz.pts += s.goals * 10 + (win ? 20 + 5 * s.fr : 0); g.fz.best = Math.max(g.fz.best, s.best || 0); }
+    s.msg = win ? (s.frenzy ? 'ROUND CLEARED!' : s.boss ? 'KEEPER BEATEN!' : 'YOU WIN!') : 'SO CLOSE!'; s.msgT = 99;
     if (win) { sfx('win'); buzz('win'); } else { sfx('lose'); buzz('lose'); }
   }
   function endShoot() {
+    if (s.frenzy && s.win) { g.fz.round++; frenzyRound(); return; }
     var win = s.win, st = win ? starsFor(g.lvl, g.n) : 0, msg;
     if (win) msg = s.boss ? 'You beat the boss keeper!' : s.sd ? 'You won in sudden death!' : 'You scored ' + s.goals + ' of ' + s.K + ' penalties.';
     else msg = s.sd ? 'You lost in sudden death.' : 'You scored ' + s.goals + ' of ' + s.K + ' and needed ' + s.need + '.';
     endRun(win, msg, s.goals * 5 + st * 4 + (win && s.boss ? 30 + g.lvl * 2 : 0), st, true);
   }
-  function endInf() {
+  var RIVALS = ['Rookie Rex', 'Speedy Suki', 'Mighty Mo', 'Slick Sofia', 'Iron Ivan', 'Captain Kai', 'Dazzling Dani', 'The Wall', 'Maestro Max', 'Queen Qin', 'Legend Leo'];
+  function rivalOf(r) { var L = RIVALS.length; return { n: RIVALS[(r - 1) % L] + (r > L ? ' ' + (Math.floor((r - 1) / L) + 1) : ''), bias: ['', 'curve', 'rocket', 'double'][(r - 1) % 4], p: clamp(0.36 + 0.05 * (r - 1), 0.36, 0.85) }; }
+  function frenzyRound() {
+    var r = g.fz.round; g.lvl = Math.min(40, 6 + r * 2); g.n = 20; startShoot();
+    s.K = 5; s.need = 99; s.R = 0; s.frenzy = true; s.fr = r; s.rival = rivalOf(r); s.rp = s.rival.p; s.streak = 0; s.best = 0; s.bk = r >= 6 ? 'gigi' : r >= 3 ? 'iron' : '';
+    s.msg = 'ROUND ' + r; s.msgT = 1.5; s.pause = 1.5; sfx('bad'); buzz('boss');
+  }
+  function startMode(id) {
+    if (id === 'daily' && save.dc && save.dc.day === dayKey()) return;
+    startRun(true); var M = MODES[id]; g.mode = id; g.start = 1; g.lim = 0;
+    g.pops.push({ x: W / 2, y: 330, text: M.name, color: '#7fd0ff', t: 0, sz: 28 });
+    if (id === 'kcup') { g.kc = { round: 1, total: 0 }; g.lvl = 3; g.ch = ri(0, 5); startKeeper(); }
+    if (id === 'frenzy') { g.fz = { round: 1, pts: 0, best: 0 }; g.ch = ri(0, 5); frenzyRound(); }
+    if (id === 'daily') { save.dc = { day: dayKey(), score: 0, done: false }; persist(); g.rng = seedRnd('dc:' + dayKey()); }
+  }
+  function endMode() {
+    var id = g.mode, sc, earned, isBest;
+    if (id === 'daily') sc = Math.round(g.t * 10 + g.coins * 3); else if (id === 'frenzy') sc = g.fz ? g.fz.pts + g.fz.best * 5 : 0; else sc = kz ? (g.kc ? g.kc.total : 0) + kz.saves : 0;
+    isBest = sc > (save.modes[id] || 0); if (isBest) save.modes[id] = sc;
+    earned = Math.round((g.coins + sc * (id === 'kcup' ? 0 : id === 'frenzy' ? 0.25 : 0.12)) * (1 + 0.1 * perk(5)));
+    if (id === 'kcup') earned = Math.round((g.coins + sc * 2) * (1 + 0.1 * perk(5)));
+    if (id === 'daily') { earned += 40; save.dcHist.unshift({ d: dayKey(), s: sc }); save.dcHist = save.dcHist.slice(0, 30); save.dc = { day: dayKey(), score: sc, done: true }; }
+    earned = Math.max(5, earned);
+    save.coins += earned; mission('endless', Math.floor(g.t)); persist();
+    lastRun = { inf: true, mode: id, s: sc, best: isBest, coins: earned, lvl: g.lvl, mb: save.modes[id], extra: (id === 'frenzy' && g.fz) ? 'Reached round ' + g.fz.round + ' vs ' + rivalOf(g.fz.round).n : (id === 'kcup' && g.kc) ? 'Reached round ' + g.kc.round + ' vs ' + rivalOf(g.kc.round).n : '' };
+    state = 'result'; paused = false; sfx(isBest ? 'win' : 'lose'); buzz(isBest ? 'win' : 'lose'); if (isBest) burst(W / 2, 260, null, 50, 'conf');
+    showOv(resultView);
+  }
+  function modesView() {
+    function card(ico, col, name, desc, best, btn) { return '<div class="card"><div class="pbadge" style="background:' + col + '">' + ico + '</div><div class="cinfo"><div><b>' + name + '</b><small>' + best + '</small></div><p>' + desc + '</p></div>' + btn + '</div>'; }
+    function play(act, v, dis, txt) { return '<button class="btn sun" data-act="' + act + '"' + (v ? ' data-v="' + v + '"' : '') + (dis ? ' disabled' : '') + ' style="grid-column:1/-1">' + (txt || 'Play') + '</button>'; }
+    var played = save.dc && save.dc.day === dayKey(), D0 = MODES.daily;
+    var h = '<h2>Game modes</h2><div class="cards">' +
+      card(D0.ico, D0.col, D0.name, D0.desc, played ? 'Today: ' + save.dc.score + ' pts' : 'Ready!', '<div class="duo" style="grid-column:1/-1">' + play('mode', 'daily', played, played ? 'Back tomorrow' : 'Play') + '<button class="btn blue" data-act="daily">Scores</button></div>') +
+      card('∞', '#ff6fb1', 'Endless', 'Run as long as you can. It keeps getting tougher.', save.inf.length ? 'Best ' + save.inf[0].s.toFixed(1) + 's' : 'No score yet', play('inf'));
+    ['kcup', 'frenzy'].forEach(function (id) { var M = MODES[id]; h += card(M.ico, M.col, M.name, M.desc, save.modes[id] ? 'Best ' + save.modes[id] + ' ' + M.unit : 'No score yet', play('mode', id)); });
+    return h + '</div><button class="btn" data-act="back">Back</button>';
+  }
+  function dailyView() {
+    var played = save.dc && save.dc.day === dayKey(), best = 0, h, rows = '';
+    save.dcHist.forEach(function (r) { best = Math.max(best, r.s); });
+    save.dcHist.slice(0, 8).forEach(function (r, i) { rows += '<div class="stats" style="justify-content:space-between"><span>' + r.d + '</span><span><b>' + r.s + '</b> pts' + (r.s === best ? ' ★' : '') + '</span></div>'; });
+    h = '<h2>Daily Challenge</h2><p>' + dayKey() + '. Everyone gets the same gates and enemies today. One run per day, with a +40 coin bonus.</p>' +
+      '<div class="stats"><span>Today <b>' + (played ? save.dc.score : '-') + '</b></span><span>Best <b>' + best + '</b></span><span>Days played <b>' + save.dcHist.length + '</b></span></div>' +
+      '<p class="sec">Your scores</p>' + (rows || '<p>No daily runs yet. Play today to get on the table!</p>');
+    return h + '<button class="btn primary" data-act="mode" data-v="daily"' + (played ? ' disabled' : '') + '>' + (played ? 'Come back tomorrow' : 'Play today\'s challenge') + '</button><button class="btn" data-act="back">Back</button>';
+  }
+  function achView() {
+    checkAch();
+    var h = '<h2>Achievements</h2><p>Finish achievements to unlock cooler balls to kick.</p><div class="cards">';
+    ACH.forEach(function (a) {
+      var u = save.ach[a.id], B = BALLS[a.ball], eq = save.ball === a.ball;
+      h += '<div class="card"><div class="pbadge" style="background:' + (u ? '#ffd23f' : '#e3e8f7') + '">' + ballSvg(B, 34) + '</div><div class="cinfo"><div><b>' + a.n + '</b><small>' + (u ? 'Unlocked' : a.p()) + '</small></div><p>' + a.d + '<br>Reward: ' + B.n + ' ball</p></div>' +
+        (u ? (eq ? '<button class="btn" disabled style="grid-column:1/-1">Equipped</button>' : '<button class="btn blue" data-act="ball" data-v="' + a.ball + '" style="grid-column:1/-1">Equip ball</button>') : '') + '</div>';
+    });
+    return h + '</div>' + (save.ball !== 'classic' ? '<button class="btn" data-act="ball" data-v="classic">Use classic ball</button>' : '') + '<button class="btn" data-act="back">Back</button>';
+  }
+    function endInf() {
+    if (g.mode) { endMode(); return; }
     var sc = Math.round(g.t * 10) / 10, mult = (1 + 0.06 * (g.lvl - 1)) * (1 + 0.1 * perk(5)), earned = Math.round((g.coins + Math.floor(g.t / 4)) * mult);
     var isBest = !save.inf.length || sc > save.inf[0].s;
     mission('endless', Math.floor(g.t)); save.coins += earned; save.inf.push({ s: sc, d: Date.now() });
@@ -1529,12 +1662,20 @@
     else { for (i = 0; i < 7; i++) { x = 24 + i * 52; ctx.fillStyle = CONF[i % 6]; ctx.beginPath(); ctx.arc(x, 14, 9, 0, 6.3); ctx.fill(); ctx.stroke(); ctx.beginPath(); ctx.moveTo(x, 23); ctx.lineTo(x, 40); ctx.stroke(); } }
   }
   function drawBall(x, y, r, rot) {
-    ctx.save(); ctx.translate(x, y); ctx.rotate(rot);
-    ctx.fillStyle = '#fff'; ctx.strokeStyle = INK; ctx.lineWidth = 2; ctx.beginPath(); ctx.arc(0, 0, r, 0, 6.3); ctx.fill(); ctx.stroke();
-    ctx.fillStyle = INK; ctx.beginPath(); for (var i = 0; i < 5; i++) { var a = i * 1.2566 - 1.57; if (i) ctx.lineTo(Math.cos(a) * r * 0.45, Math.sin(a) * r * 0.45); else ctx.moveTo(Math.cos(a) * r * 0.45, Math.sin(a) * r * 0.45); } ctx.closePath(); ctx.fill();
+    var sk = BALLS[save.ball] || BALLS.classic, i, a;
+    ctx.save(); ctx.translate(x, y);
+    if (sk.fx === 'fire') { ctx.fillStyle = 'rgba(255,138,61,.55)'; ctx.beginPath(); ctx.arc(0, r * 0.9, r * 1.1, 0, 6.3); ctx.fill(); ctx.fillStyle = 'rgba(255,77,94,.45)'; ctx.beginPath(); ctx.arc(0, r * 1.7, r * 0.8, 0, 6.3); ctx.fill(); }
+    if (sk.fx === 'glow') { ctx.shadowColor = sk.c2; ctx.shadowBlur = r * 1.8; }
+    if (sk.fx === 'ice' || sk.fx === 'gem') { ctx.shadowColor = '#bfe9ff'; ctx.shadowBlur = r; }
+    ctx.rotate(rot);
+    ctx.fillStyle = sk.fx === 'rainbow' ? 'hsl(' + ((T * 200) % 360 | 0) + ',90%,60%)' : sk.c1; ctx.strokeStyle = INK; ctx.lineWidth = 2; ctx.beginPath(); ctx.arc(0, 0, r, 0, 6.3); ctx.fill(); ctx.stroke(); ctx.shadowBlur = 0;
+    ctx.fillStyle = sk.c2; ctx.beginPath(); for (i = 0; i < 5; i++) { a = i * 1.2566 - 1.57; if (i) ctx.lineTo(Math.cos(a) * r * 0.45, Math.sin(a) * r * 0.45); else ctx.moveTo(Math.cos(a) * r * 0.45, Math.sin(a) * r * 0.45); } ctx.closePath(); ctx.fill();
+    if (sk.fx === 'stars') { ctx.fillStyle = '#fff'; for (i = 0; i < 4; i++) { ctx.beginPath(); ctx.arc(Math.cos(i * 1.6) * r * 0.72, Math.sin(i * 1.6) * r * 0.72, r * 0.1, 0, 6.3); ctx.fill(); } }
+    if (sk.fx === 'bolt') { ctx.strokeStyle = sk.c2; ctx.lineWidth = Math.max(1.5, r * 0.22); ctx.beginPath(); ctx.moveTo(-r * 0.2, -r * 0.8); ctx.lineTo(r * 0.2, -r * 0.1); ctx.lineTo(-r * 0.2, r * 0.1); ctx.lineTo(r * 0.2, r * 0.8); ctx.stroke(); }
+    if (sk.fx === 'ice' || sk.fx === 'gem' || sk.fx === 'rainbow') { ctx.fillStyle = 'rgba(255,255,255,.75)'; ctx.beginPath(); ctx.arc(-r * 0.35, -r * 0.35, r * 0.2, 0, 6.3); ctx.fill(); }
     ctx.restore();
   }
-  function drawShoot() {
+    function drawShoot() {
     var ex = H - 640; drawPitch(0); drawCrowd(T, Math.min(s.cheer, 1.6)); drawStadium();
     var gt = 74, gb = 154;
     ctx.fillStyle = 'rgba(255,255,255,0.22)'; ctx.fillRect(GL, gt, GW, gb - gt);
@@ -1551,7 +1692,7 @@
     ctx.fillStyle = '#ff4d5e'; ctx.strokeStyle = INK; ctx.lineWidth = 2.5;
     ctx.beginPath(); ctx.arc(kd - kw / 2 + 2, armY, gr, 0, 6.3); ctx.fill(); ctx.stroke(); ctx.beginPath(); ctx.arc(kd + kw / 2 - 2, armY, gr, 0, 6.3); ctx.fill(); ctx.stroke();
     drawKid(kd, gb - 20, s.boss ? 2.6 : 2.1, { shirt: s.boss ? BOSSES[g.ch].col : ['#c6e02a', '#ff8a3d', '#7a5cff', '#ff6fb1', '#2fd6a0', '#ff4d5e'][curCh()], hair: '#2b2b4f', acc: null, hat: s.boss ? BOSSES[g.ch].hat : null, pat: 'plain', sec: '#fff' }, T * 6);
-    if (s.bk === 'gigi') { var k2 = s.kd2, w2 = kw * 0.8; ctx.strokeStyle = INK; ctx.lineWidth = 9; ctx.lineCap = 'round'; ctx.beginPath(); ctx.moveTo(k2 - w2 / 2 + 4, armY); ctx.lineTo(k2 + w2 / 2 - 4, armY); ctx.stroke(); ctx.strokeStyle = '#ff6fb1'; ctx.lineWidth = 5; ctx.stroke(); ctx.lineCap = 'butt'; drawKid(k2, gb - 20, 2.3, { shirt: '#ff6fb1', hair: '#2b2b4f', acc: null, hat: 'laurel', pat: 'plain', sec: '#fff' }, T * 6 + 2); }
+    if (s.bk === 'gigi') { var k2 = s.kd2, w2 = kw * 0.65; ctx.strokeStyle = INK; ctx.lineWidth = 9; ctx.lineCap = 'round'; ctx.beginPath(); ctx.moveTo(k2 - w2 / 2 + 4, armY); ctx.lineTo(k2 + w2 / 2 - 4, armY); ctx.stroke(); ctx.strokeStyle = '#ff6fb1'; ctx.lineWidth = 5; ctx.stroke(); ctx.lineCap = 'butt'; drawKid(k2, gb - 20, 2.3, { shirt: '#ff6fb1', hair: '#2b2b4f', acc: null, hat: 'laurel', pat: 'plain', sec: '#fff' }, T * 6 + 2); }
     var idle = !s.ball && s.pause <= 0 && !s.over && s.stage === 0;
     if (idle) {
       var ax = aimNow(), ay = SPY[1];
@@ -1572,13 +1713,13 @@
     ctx.fillStyle = 'rgba(20,70,30,0.25)'; ctx.beginPath(); ctx.ellipse(W / 2 + 6, 566 + ex, 9, 3, 0, 0, 6.3); ctx.fill();
     drawBall(bx, by, bs, rot);
     drawParts();
-    label(s.boss ? BOSSES[g.ch].name : 'PENALTY SHOOTOUT', W / 2, 24 + safeTop, 24, s.boss ? '#ffd23f' : '#fff');
+    label(s.frenzy ? 'PENALTY FRENZY' : s.boss ? BOSSES[g.ch].name : 'PENALTY SHOOTOUT', W / 2, 24 + safeTop, 24, s.boss ? '#ffd23f' : '#fff');
     ctx.font = '600 14px ' + F; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillStyle = '#fff';
     if (s.boss) {
       var hl = (s.need - s.goals) / s.need; ctx.fillStyle = '#fff'; ctx.strokeStyle = INK; ctx.lineWidth = 3; rr(W / 2 - 80, 40 + safeTop, 160, 16, 8); ctx.fill(); ctx.stroke();
       if (hl > 0) { ctx.fillStyle = '#ff4d5e'; rr(W / 2 - 77, 43 + safeTop, Math.max(10, 154 * hl), 10, 5); ctx.fill(); }
       label(s.bk === 'iron' ? 'Reads your shots, gets faster!' : 'Twin keepers, gets faster!', W / 2, 70 + safeTop, 12, '#fff');
-    } else ctx.fillText('Score ' + s.need + ' of ' + s.K + ' to clear the level', W / 2, 50 + safeTop);
+    } else if (s.frenzy) ctx.fillText('Round ' + s.fr + ' vs ' + s.rival.n, W / 2, 50 + safeTop); else ctx.fillText('Score ' + s.need + ' of ' + s.K + ' to clear the level', W / 2, 50 + safeTop);
     var nd = Math.max(s.K, s.res.length), sp = Math.min(30, 270 / nd);
     function dots(list, cy, tag) {
       label(tag, 33, cy, 12, '#fff');
@@ -1588,10 +1729,10 @@
         ctx.fillStyle = d < list.length ? (list[d] ? '#5df08e' : '#ff7b88') : '#fff'; ctx.fill(); ctx.stroke();
       }
     }
-    dots(s.res, 230, '');
+    if (s.frenzy) { dots(s.res, 212, 'YOU'); dots(s.rres, 242, 'RIVAL'); label(s.goals + '-' + s.rgoals, W - 30, 227, 24, '#ffd23f'); } else dots(s.res, 230, '');
     if (s.msgT > 0) {
       var my = 310 + ex / 2, m = s.msg, big = m.length > 12 ? 34 : m.length > 9 ? 40 : 60, pu = s.over ? 1 + 0.08 * Math.sin(T * 8) : 1 + 0.18 * Math.sin(s.msgT * 14);
-      var good = m === 'GOAL!' || m === 'YOU WIN!' || m === 'KEEPER BEATEN!', col = good ? '#5df08e' : m === 'RIVAL MISSES' ? '#7fd0ff' : (m === 'SAVED!' || m === 'SO CLOSE!' || m === 'RIVAL SCORES') ? '#ff7b88' : '#ffd23f';
+      var good = m === 'GOAL!' || m === 'YOU WIN!' || m === 'KEEPER BEATEN!' || m === 'ROUND CLEARED!', col = good ? '#5df08e' : m === 'RIVAL MISSES' ? '#7fd0ff' : (m === 'SAVED!' || m === 'SO CLOSE!' || m === 'RIVAL SCORES') ? '#ff7b88' : '#ffd23f';
       if (m === 'GOAL!' || (s.over && s.win)) { ctx.save(); ctx.translate(W / 2, my); ctx.rotate(T * 1.5); ctx.fillStyle = 'rgba(255,236,120,0.35)'; for (var ry = 0; ry < 12; ry++) { ctx.beginPath(); ctx.moveTo(0, 0); ctx.arc(0, 0, 170, ry * 0.5236, ry * 0.5236 + 0.2618); ctx.closePath(); ctx.fill(); } ctx.restore(); }
       label(m, W / 2, my, big * pu, col);
     } else if (idle) {
@@ -1621,27 +1762,30 @@
   window.addEventListener('resize', function () { fitMenu(true); });
   window.addEventListener('orientationchange', function () { setTimeout(function () { fitMenu(true); }, 150); });
   try { if (document.fonts && document.fonts.ready) document.fonts.ready.then(function () { fitMenu(true); }); } catch (e) {}
-  function showOv(fn) { view = fn; ovBody.innerHTML = fn(); var m = fn === menuView; ov.classList.toggle('menu', m); ovBody.classList.toggle('menu', m); ov.hidden = false; fitMenu(true); }
+  function showOv(fn) { view = fn; if (fn === menuView) vstack.length = 0; ovBody.innerHTML = fn(); var m = fn === menuView; ov.classList.toggle('menu', m); ovBody.classList.toggle('menu', m); ov.hidden = false; fitMenu(true); }
   function hideOv() { ov.hidden = true; }
-  function nav(fn) { prevView = view; showOv(fn); }
+  var vstack = [];
+  function nav(fn) { if (view && view !== fn) vstack.push(view); showOv(fn); }
   var BALL_SVG = '<svg viewBox="0 0 48 48" width="52" height="52" aria-hidden="true"><circle cx="24" cy="24" r="20" fill="#fff" stroke="' + INK + '" stroke-width="3.5"/><polygon points="24,14 33,20 30,31 18,31 15,20" fill="' + INK + '"/><path d="M24 14V5M33 20l9-3M30 31l5 8M18 31l-5 8M15 20l-9-3" stroke="' + INK + '" stroke-width="3" stroke-linecap="round"/></svg>';
   var IC_GEAR = '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8" fill="none" stroke="' + INK + '" stroke-width="4" stroke-dasharray="3.14 3.14"/><circle cx="12" cy="12" r="6.2" fill="#fff" stroke="' + INK + '" stroke-width="2.5"/><circle cx="12" cy="12" r="2.3" fill="' + INK + '"/></svg>';
   var IC_CUP = '<svg viewBox="0 0 24 24" fill="none" stroke="' + INK + '" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 4h10v6a5 5 0 0 1-10 0z" fill="#fff"/><path d="M7 6H4v2a3 3 0 0 0 3 3M17 6h3v2a3 3 0 0 1-3 3"/><path d="M12 15v3M8 20h8"/></svg>';
   var IC_BAG = '<svg viewBox="0 0 24 24" fill="none" stroke="' + INK + '" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 8h14l-1 12H6z" fill="#fff"/><path d="M9 8V7a3 3 0 0 1 6 0v1"/></svg>';
   var IC_TARGET = '<svg viewBox="0 0 24 24" fill="none" stroke="' + INK + '" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="8.5" fill="#fff"/><circle cx="12" cy="12" r="4.5" fill="#ff6fb1"/><circle cx="12" cy="12" r="1.3" fill="' + INK + '"/></svg>';
   var IC_GIFT = '<svg viewBox="0 0 24 24" fill="none" stroke="' + INK + '" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="10" width="16" height="10" rx="1.5" fill="#fff"/><rect x="3" y="7" width="18" height="4" rx="1.5" fill="#ffd23f"/><path d="M12 7v13M12 7C9 2 6 5 9 7M12 7c3-5 6-2 3 0"/></svg>';
+  var IC_FRIENDS = '<svg viewBox="0 0 24 24" fill="none" stroke="' + INK + '" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="8.5" cy="8" r="3.2" fill="#fff"/><circle cx="17" cy="9" r="2.6" fill="#ffd23f"/><path d="M2.5 19.5c0-3.6 2.7-5.6 6-5.6s6 2 6 5.6z" fill="#7fd0ff"/><path d="M15.5 14.4c.5-.2 1-.3 1.6-.3 2.6 0 4.4 1.6 4.4 4.4h-4"/></svg>';
+  var IC_MEDAL = '<svg viewBox="0 0 24 24" fill="none" stroke="' + INK + '" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 2l4 7 4-7" fill="#ff6fb1"/><circle cx="12" cy="15" r="6" fill="#ffd23f"/><path d="M12 12l1 2 2 .3-1.5 1.4.4 2.1-1.9-1-1.9 1 .4-2.1L9 14.3l2-.3z" fill="#fff" stroke-width="1.3"/></svg>';
   function menuView() {
     var ch = chapterOf(save.sel), C = CH[ch], stars = 0, team = '', k, nb = claimables();
     for (k in save.stars) stars += save.stars[k] || 0;
     var done = clamp(Math.min(save.level, MAXL + 1) - 1 - ch * 10, 0, 10);
     HEROES.forEach(function (h, i) { team += '<button class="mate" data-act="shop" style="animation-delay:' + (i * 0.18) + 's">' + kidSvg(heroLook(h, ch), 52) + '<span>Lv ' + save.up[h.id] + '</span></button>'; });
-    return '<div class="mtop"><span class="chip sun" style="cursor:default"><span class="coin-dot"></span>' + save.coins + '</span><span class="chip" style="cursor:default">' + starSvg(true, 20) + ' ' + stars + '</span>' + (dailyState().can ? '<button class="chip pink pulse" data-act="missions">' + IC_GIFT + 'Daily</button>' : '') + '<button class="gear" data-act="settings" aria-label="Settings">' + IC_GEAR + '</button></div>' +
+    return '<div class="mtop"><span class="chip sun" style="cursor:default"><span class="coin-dot"></span>' + save.coins + '</span><span class="chip" style="cursor:default">' + starSvg(true, 20) + ' ' + stars + '</span>' + '<button class="chip pink' + (dailyState().can || nb ? ' pulse' : '') + '" data-act="missions">' + IC_GIFT + 'Daily' + (nb ? '<span class="badge">' + nb + '</span>' : '') + '</button>' + '<button class="gear" data-act="settings" aria-label="Settings">' + IC_GEAR + '</button></div>' +
       '<div class="mmid"><div class="hero"><div class="logo">' + BALL_SVG + '<h2>Goal Rush</h2></div><p class="tag">Grow your squad. Win the shootout!</p></div>' +
       '<div class="mcard"><div class="chap"><i style="background:' + C.th.g2 + '"></i>Chapter ' + (ch + 1) + ' · ' + C.name + '</div><div class="mprog"><i style="width:' + done * 10 + '%"></i></div><p class="mp">' + done + ' of 10 levels cleared</p>' +
       '<button class="btn primary pulse" data-act="play">Play · Level ' + save.sel + (bossType(save.sel) ? ' · BOSS' : isKeeperLvl(save.sel) ? ' · KEEPER' : '') + '</button>' +
-      '<div class="duo"><button class="btn sun" data-act="levels">Levels</button><button class="btn pink" data-act="inf">∞ Endless' + (save.inf.length ? '<small style="display:block;font-size:12px;font-weight:600">Best ' + save.inf[0].s.toFixed(1) + 's</small>' : '') + '</button></div></div>' +
+      '<div class="duo"><button class="btn sun" data-act="levels">Levels</button><button class="btn pink" data-act="modes">★ Modes<small style="display:block;font-size:11px;font-weight:600">Daily · Endless · Penalty Frenzy · Keeper Cup</small></button></div></div>' +
       '<div class="team"><p class="sec2">Your team</p><div class="mates">' + team + '</div></div></div>' +
-      '<div class="mnav"><button class="nbtn pink" data-act="shop">' + IC_BAG + 'Shop</button><button class="nbtn sun" data-act="lb">' + IC_CUP + 'Ranks</button><button class="nbtn" data-act="missions" style="background:#8be0a4">' + IC_TARGET + 'Missions' + (nb ? '<span class="badge">' + nb + '</span>' : '') + '</button><button class="nbtn blue" data-act="controls"><span style="font-size:24px;line-height:28px">?</span>Help</button></div>';
+      '<div class="mnav"><button class="nbtn pink" data-act="shop">' + IC_BAG + 'Shop</button><button class="nbtn sun" data-act="friends">' + IC_FRIENDS + 'Friends</button><button class="nbtn" data-act="ach" style="background:#8be0a4">' + IC_MEDAL + 'Achievements</button><button class="nbtn blue" data-act="controls"><span style="font-size:30px;line-height:34px">?</span>Help</button></div>';
   }
   function starSvg(on, size) { size = size || 40; return '<svg viewBox="0 0 24 24" width="' + size + '" height="' + size + '" aria-hidden="true"><polygon points="12,2 15,9 22,9.5 16.5,14 18.5,21.5 12,17.5 5.5,21.5 7.5,14 2,9.5 9,9" fill="' + (on ? '#ffd23f' : '#e3e8f7') + '" stroke="' + INK + '" stroke-width="2" stroke-linejoin="round"/></svg>'; }
   function miniStars(n) { var h = ''; for (var i = 1; i <= 5; i++) h += starSvg(i <= n, 10); return h; }
@@ -1651,7 +1795,7 @@
     var h = '<h2>Choose level</h2><div class="pager"><button class="btn" data-act="lvch" data-v="-1" aria-label="Previous chapter" ' + (c <= 0 ? 'disabled' : '') + '>‹</button><div class="ptitle"><b>Chapter ' + (c + 1) + '</b><span>' + C.name + '</span></div><button class="btn" data-act="lvch" data-v="1" aria-label="Next chapter" ' + (c >= 5 ? 'disabled' : '') + '>›</button></div><p>' + C.sub + '. Finish with more players to earn up to 5 stars. Red-edged levels are bosses. Purple-edged GK levels make YOU the goalkeeper.</p><div class="levels">';
     for (var i = c * 10 + 1; i <= c * 10 + 10; i++) {
       var open = i <= save.level;
-      h += '<button class="lvl' + (i === save.sel ? ' sel' : '') + (i % 10 === 0 ? ' boss' : '') + (isKeeperLvl(i) ? ' kp' : '') + '" data-act="pick" data-lv="' + i + '" ' + (open ? '' : 'disabled') + '>' + i + (isKeeperLvl(i) ? '<b style="font-size:10px;color:var(--purple)"> GK</b>' : '') + '<span>' + (open ? miniStars(save.stars[i] || 0) : 'Locked') + '</span></button>';
+      h += '<button class="lvl' + (i === save.sel ? ' sel' : '') + (i % 10 === 0 ? ' boss' : '') + (isKeeperLvl(i) ? ' kp' : '') + '" data-act="pick" data-lv="' + i + '" ' + (open ? '' : 'disabled') + '><i class="ln">' + i + (isKeeperLvl(i) ? '<b>GK</b>' : '') + '</i><span>' + (open ? miniStars(save.stars[i] || 0) : '🔒') + '</span></button>';
     }
     return h + '</div><button class="btn" data-act="back">Back</button>';
   }
@@ -1665,14 +1809,20 @@
       '<p class="sec">Keyboard</p><div class="ctl">' +
       r(k('←', '→') + k('A', 'D'), 'Steer.') + r(k('↑') + k('↓'), 'Wide / tight squad.') + r(k('Space'), 'Jump tackles and kick penalties.') + r(k('F') + k('X'), 'Shoot a defender.') + r(k('P') + k('Esc'), 'Pause.') + '</div>' +
       '<p class="sec">Boss levels</p><div class="ctl">' + r(k('10', '30', '50'), 'A giant defender blocks the pitch. Dodge his fireballs and shoot him down.') + r(k('20', '40', '60'), 'A boss keeper guards a tougher shootout.') + '</div>' +
-      '<p class="sec">Keeper levels</p><div class="ctl">' + r(k('Drag'), 'You are the goalkeeper! Move across the goal to block every shot.') + r(k('Tap') + k('DIVE'), 'Dives at the nearest shot with a huge, fast save. Short cooldown. Lose all your hearts and it is full time.') + '</div>' +
+      '<p class="sec">Keeper levels</p><div class="ctl">' + r(k('Drag'), 'You are the goalkeeper! Move across the goal to block every shot.') + r(k('◀ Dive') + k('Dive ▶'), 'Dive left or right to stretch for a shot (Z and C on a keyboard). It has a short cooldown, so time it well.') + '</div>' +
       '<p class="sec">Gates and stars</p><div class="ctl">' +
       r(k('+') + k('×'), '<b>Good.</b> Your squad grows.') + r(k('−') + k('÷'), '<b>Bad.</b> Red cards and squad splits shrink your squad. Pick the safer side!') +
       r(k('★★★★★'), 'The more players you finish with, the more stars you earn. The star row at the top shows how you are doing.') + '</div>' +
       '<button class="btn primary" data-act="back" style="font-size:18px;min-height:48px">Back</button>';
   }
   function resultView() {
+    var an = checkAch(), h0 = resultView0();
+    return an.length ? '<div class="stats" style="background:#fff3c4"><span>🏆 ' + an.map(function (a) { return a.n + ' · ' + BALLS[a.ball].n + ' ball unlocked!'; }).join(' · ') + '</span></div>' + h0 : h0;
+  }
+  function resultView0() {
     var r = lastRun, st = '';
+    if (r.inf && r.mode) { var MM = MODES[r.mode]; return '<h2>' + (r.best ? 'New best!' : 'Full time') + '</h2><p>' + MM.name + '</p>' + (r.extra ? '<p><b>' + r.extra + '</b></p>' : '') + '<div class="stats" style="font-size:36px;justify-content:center"><b>' + r.s + ' ' + MM.unit + '</b></div><p>Best ' + r.mb + ' ' + MM.unit + '</p><div class="stats"><span>Coins <b>+' + r.coins + '</b></span><span>Total <b>' + save.coins + '</b></span></div>' + msnNote() +
+      '' + (r.mode === 'daily' ? '<p>Come back tomorrow for a new challenge. Everyone gets the same one!</p>' : '<button class="btn primary" data-act="mode" data-v="' + r.mode + '">Play again</button>') + '<div class="trio"><button class="btn sun" data-act="modes">Modes</button><button class="btn pink" data-act="shop">Shop</button><button class="btn blue" data-act="menu">Menu</button></div>'; }
     if (r.inf) return '<h2>' + (r.best ? 'New best!' : 'Full time') + '</h2><p>Your squad survived for</p><div class="stats" style="font-size:36px;justify-content:center"><b>' + r.s.toFixed(1) + 's</b></div><p>Best ' + save.inf[0].s.toFixed(1) + 's · Reached level ' + r.lvl + '</p>' +
       '<div class="stats"><span>Coins <b>+' + r.coins + '</b></span><span>Total <b>' + save.coins + '</b></span></div>' + nameRow() + msnNote() +
       '<button class="btn primary" data-act="inf">Run again</button><div class="trio"><button class="btn sun" data-act="lb">Board</button><button class="btn pink" data-act="shop">Shop</button><button class="btn blue" data-act="menu">Menu</button></div>';
@@ -1766,10 +1916,16 @@
     var a = b.dataset.act; sfx('click');
     if (a === 'play') startRun();
     else if (a === 'inf') startRun(true);
+    else if (a === 'modes') nav(modesView);
+    else if (a === 'daily') nav(dailyView);
+    else if (a === 'ach') nav(achView);
+    else if (a === 'ball') { save.ball = b.dataset.v; persist(); showOv(achView); }
+    else if (a === 'mode') startMode(b.dataset.v);
     else if (a === 'lb') { nav(leaderView); lbLoad(); }
+    else if (a === 'friends') { LB.tab = 'friends'; LB.msg = ''; nav(leaderView); lbLoad(); }
     else if (a === 'lbtab') { LB.tab = b.dataset.v; LB.msg = ''; showOv(leaderView); }
     else if (a === 'missions') nav(missionsView);
-    else if (a === 'daily') { claimDaily(); showOv(missionsView); }
+    else if (a === 'dailyclaim') { claimDaily(); showOv(missionsView); }
     else if (a === 'msnclaim') { claimMission(+b.dataset.i); showOv(missionsView); }
     else if (a === 'copycode') copyCode();
     else if (a === 'sharecode') { var sc = myCode(); if (sc) { if (navigator.share) { try { navigator.share({ title: 'Goal Rush', text: 'Beat my Goal Rush endless time! Add me with my friend code: ' + sc }).catch(function () {}); } catch (x) { copyCode(); } } else copyCode(); } }
@@ -1780,10 +1936,10 @@
     else if (a === 'lvch') { lvCh = clamp(lvCh + +b.dataset.v, 0, 5); showOv(levelsView); }
     else if (a === 'shch') { shopCh = clamp(shopCh + +b.dataset.v, 0, unlockedCh()); showOv(shopView); }
     else if (a === 'levels') { lvCh = chapterOf(save.sel); nav(levelsView); }
-    else if (a === 'pick') { save.sel = Math.min(+b.dataset.lv, save.level); persist(); showOv(prevView || menuView); }
+    else if (a === 'pick') { save.sel = Math.min(+b.dataset.lv, save.level); persist(); showOv(vstack.pop() || menuView); }
     else if (a === 'tab') { shopTab = b.dataset.v; showOv(shopView); }
     else if (a === 'settings') { resetAsk = false; nav(settingsView); }
-    else if (a === 'back') showOv(prevView || menuView);
+    else if (a === 'back') showOv(vstack.pop() || menuView);
     else if (a === 'menu') { state = 'menu'; showOv(menuView); }
     else if (a === 'resume') togglePause();
     else if (a === 'quit') { paused = false; state = 'menu'; g = null; s = null; showOv(menuView); }
@@ -1851,7 +2007,7 @@
     g.tx = clamp(ptr.tx0 + (e.clientX - ptr.x0) / w * W * set.steer, 20, W - 20);
   });
   cv.addEventListener('pointerup', function (e) {
-    if (ptr && state === 'keeper' && !paused && Math.abs(e.clientX - ptr.x0) < 10 && Math.abs(e.clientY - ptr.y0) < 10 && performance.now() - ptr.t0 < 280) kzDive();
+    if (ptr && state === 'keeper' && !paused && Math.abs(e.clientX - ptr.x0) < 10 && Math.abs(e.clientY - ptr.y0) < 10 && performance.now() - ptr.t0 < 280) { /* taps no longer dive: use the two dive buttons */ }
     if (ptr && state === 'run' && !paused) {
       var dx = e.clientX - ptr.x0, dy = e.clientY - ptr.y0;
       if (Math.abs(dy) > 60 && Math.abs(dy) > 1.6 * Math.abs(dx)) setWide(dy < 0);
@@ -1874,6 +2030,8 @@
     if (state === 'run' && (e.key === 'f' || e.key === 'F' || e.key === 'x' || e.key === 'X')) { fireShot(); e.preventDefault(); }
     if (state === 'run' && e.key === 'ArrowUp') { setWide(true); e.preventDefault(); }
     if (state === 'run' && e.key === 'ArrowDown') { setWide(false); e.preventDefault(); }
+    if (state === 'keeper' && (e.key === 'z' || e.key === 'Z')) { kzDive(-1); e.preventDefault(); }
+    if (state === 'keeper' && (e.key === 'c' || e.key === 'C')) { kzDive(1); e.preventDefault(); }
     if (e.key === ' ' || e.key === 'Enter') {
       if (state === 'shootout') { shoot(); e.preventDefault(); } else if (state === 'run') { jump(); e.preventDefault(); } else if (state === 'keeper') { kzDive(); e.preventDefault(); }
     }
@@ -1905,7 +2063,9 @@
         : '<svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><rect x="5.5" y="4" width="4.5" height="16" rx="1.5" fill="' + INK + '"/><rect x="14" y="4" width="4.5" height="16" rx="1.5" fill="' + INK + '"/></svg>';
     }
     var inRun = state === 'run' && g, inSh = state === 'shootout' && s, inKp = state === 'keeper' && kz, cdLeft = inRun ? g.scd : inKp ? kz.dcd : 0;
-    shotBtn.hidden = !(inRun || inSh || inKp) || paused || (inSh && s.over) || (inKp && kz.over);
+    shotBtn.hidden = !(inRun || inSh) || paused || (inSh && s.over);
+    var dOn = inKp && !paused && !kz.over; dvL.hidden = dvR.hidden = !dOn; dvL.disabled = dvR.disabled = inKp && kz.dcd > 0;
+    var dtx = inKp && kz.dcd > 0 ? ' ' + kz.dcd.toFixed(1) : ''; dvL.textContent = '◀ Dive' + dtx; dvR.textContent = 'Dive ▶' + dtx;
     shotBtn.disabled = inSh ? (!!s.ball || s.pause > 0 || s.over || s.stage !== 0) : cdLeft > 0;
     var stxt = inSh ? 'KICK!' : inKp ? (cdLeft > 0 ? 'Dive ' + cdLeft.toFixed(1) + 's' : 'DIVE!') : (cdLeft > 0 ? 'Shoot ' + cdLeft.toFixed(1) + 's' : 'Shoot');
     if (shotBtn.dataset.t !== stxt) { shotBtn.dataset.t = stxt; shotBtn.textContent = stxt; }
